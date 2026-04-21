@@ -226,10 +226,14 @@ void serve_static(int fd, char *filename, int filesize)
 
   /* 파일을 메모리에 매핑 (읽기 전용, 프라이빗 복사) */
   srcfd = Open(filename, O_RDONLY, 0);
-  srcp = Mmap(0, filesize, PROT_READ, MAP_PRIVATE, srcfd, 0);
+  // srcp = Mmap(0, filesize, PROT_READ, MAP_PRIVATE, srcfd, 0);
+  srcp = malloc(filesize);  // malloc으로 버퍼 확보
+  rio_readn(srcfd, srcp, filesize);
   Close(srcfd);           /* mmap 후에는 fd 닫아도 됨 */
   Rio_writen(fd, srcp, filesize); /* 매핑된 메모리를 소켓으로 전송 */
-  Munmap(srcp, filesize); /* 메모리 매핑 해제 */
+  // Munmap(srcp, filesize); /* 메모리 매핑 해제 */
+  free(srcp);
+  srcp = NULL; 
 }
 
 /*
