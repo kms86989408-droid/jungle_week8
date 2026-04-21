@@ -12,9 +12,9 @@
 void doit(int fd);
 void read_requesthdrs(rio_t *rp);
 int parse_uri(char *uri, char *filename, char *cgiargs);
-void serve_static(int fd, char *filename, int filesize);
+void serve_static(int fd, char *filename, int filesize, int is_static);
 void get_filetype(char *filename, char *filetype);
-void serve_dynamic(int fd, char *filename, char *cgiargs);
+void serve_dynamic(int fd, char *filename, char *cgiargs, char *method);
 void clienterror(int fd, char *cause, char *errnum, char *shortmsg,
                  char *longmsg);
 
@@ -83,8 +83,9 @@ void doit(int fd)
   /* 요청 라인을 공백 기준으로 분리: method, uri, version */
   sscanf(buf, "%s %s %s", method, uri, version);
 
+  int is_head = !strcasecmp(method, "HEAD");
   /* GET 이외의 메서드(POST, PUT 등)는 미구현 → 501 반환 */
-  if(strcasecmp(method, "GET")){
+  if(strcasecmp(method, "GET") && !is_head){
     clienterror(fd, method, "501", "Not implemented", "Tiny does not implement this method");
     return;
   }
@@ -110,7 +111,7 @@ void doit(int fd)
       clienterror(fd, filename, "403", "Forbiden", "Tiny couldn't read the file");
       return;
     }
-    serve_static(fd, filename, sbuf.st_size);
+    serve_static(fd, filename, sbuf.st_size,is_head);
   }
   else{ /* ── 동적 콘텐츠 서빙 (CGI) ── */
     /* 일반 파일이고 실행 권한(S_IXUSR)이 있어야 함 */
@@ -118,7 +119,7 @@ void doit(int fd)
       clienterror(fd, filename, "403", "Forbidden", "Tiny couldn't run the CGI program");
       return;
     }
-    serve_dynamic(fd, filename, cgiargs);
+    serve_dynamic(fd, filename, cgiargs, method);
   }
 }
 
@@ -206,7 +207,7 @@ int parse_uri(char *uri, char *filename, char *cgiargs)
  *   mmap으로 파일을 메모리에 매핑한 뒤 Rio_writen으로 소켓에 씀
  *   (커널 버퍼를 직접 참조하므로 read보다 효율적)
  */
-void serve_static(int fd, char *filename, int filesize)
+void serve_static(int fd, char *filename, int filesize, int is_head)
 {
   int srcfd;
   char *srcp, filetype[MAXLINE], buf[MAXBUF];
@@ -221,6 +222,9 @@ void serve_static(int fd, char *filename, int filesize)
   sprintf(buf, "%sContent-length: %d\r\n", buf, filesize);
   sprintf(buf, "%sContent-type: %s\r\n\r\n", buf, filetype); /* 빈 줄로 헤더 끝 표시 */
   Rio_writen(fd, buf, strlen(buf));
+  
+  if(is_head)
+    return;
   printf("Response headers:\n");
   printf("%s", buf);
 
@@ -233,7 +237,6 @@ void serve_static(int fd, char *filename, int filesize)
   Rio_writen(fd, srcp, filesize); /* 매핑된 메모리를 소켓으로 전송 */
   // Munmap(srcp, filesize); /* 메모리 매핑 해제 */
   free(srcp);
-  srcp = NULL; 
 }
 
 /*
@@ -268,7 +271,7 @@ void get_filetype(char *filename, char *filetype)
  *
  *   자식이 CGI 프로그램의 출력을 직접 소켓에 씀
  */
-void serve_dynamic(int fd, char *filename, char *cgiargs)
+void serve_dynamic(int fd, char *filename, char *cgiargs, char *method)
 {
   char buf[MAXLINE], *emptylist[] = {NULL};
 
@@ -281,6 +284,7 @@ void serve_dynamic(int fd, char *filename, char *cgiargs)
   if(Fork() == 0){ /* 자식 프로세스 */
     /* CGI 표준: 쿼리 인자를 QUERY_STRING 환경변수로 전달 */
     setenv("QUERY_STRING", cgiargs, 1);
+    setenv("REQUEST_METHOD", method, 1);
 
     /* 자식의 stdout(fd=1)을 클라이언트 소켓으로 교체
      * → CGI 프로그램이 printf하면 클라이언트로 바로 전달됨 */
