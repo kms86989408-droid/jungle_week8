@@ -1,61 +1,61 @@
 /* 
- * csapp.c - Functions for the CS:APP3e book
+ * csapp.c - CS:APP3e 교재를 위한 함수들
  *
- * Updated 10/2016 reb:
- *   - Fixed bug in sio_ltoa that didn't cover negative numbers
+ * 2016/10 reb 업데이트:
+ *   - sio_ltoa가 음수를 처리하지 못하던 버그를 수정했다
  *
- * Updated 2/2016 droh:
- *   - Updated open_clientfd and open_listenfd to fail more gracefully
+ * 2016/2 droh 업데이트:
+ *   - open_clientfd와 open_listenfd가 더 자연스럽게 실패 처리되도록 수정했다
  *
- * Updated 8/2014 droh: 
- *   - New versions of open_clientfd and open_listenfd are reentrant and
- *     protocol independent.
+ * 2014/8 droh 업데이트:
+ *   - open_clientfd와 open_listenfd의 새 버전은 재진입 가능하며
+ *     프로토콜에 독립적이다.
  *
- *   - Added protocol-independent inet_ntop and inet_pton functions. The
- *     inet_ntoa and inet_aton functions are obsolete.
+ *   - 프로토콜 독립적인 inet_ntop과 inet_pton 함수를 추가했다.
+ *     inet_ntoa와 inet_aton 함수는 폐기되었다.
  *
- * Updated 7/2014 droh:
- *   - Aded reentrant sio (signal-safe I/O) routines
+ * 2014/7 droh 업데이트:
+ *   - 재진입 가능한 sio(시그널 안전 I/O) 루틴을 추가했다
  * 
- * Updated 4/2013 droh: 
- *   - rio_readlineb: fixed edge case bug
- *   - rio_readnb: removed redundant EINTR check
+ * 2013/4 droh 업데이트:
+ *   - rio_readlineb: 경계 조건 버그를 수정했다
+ *   - rio_readnb: 중복된 EINTR 검사를 제거했다
  */
 /* $begin csapp.c */
 #include "csapp.h"
 
 /************************** 
- * Error-handling functions
+ * 오류 처리 함수
  **************************/
 /* $begin errorfuns */
 /* $begin unixerror */
-void unix_error(char *msg) /* Unix-style error */
+void unix_error(char *msg) /* Unix 스타일 오류 */
 {
     fprintf(stderr, "%s: %s\n", msg, strerror(errno));
     exit(0);
 }
 /* $end unixerror */
 
-void posix_error(int code, char *msg) /* Posix-style error */
+void posix_error(int code, char *msg) /* Posix 스타일 오류 */
 {
     fprintf(stderr, "%s: %s\n", msg, strerror(code));
     exit(0);
 }
 
-void gai_error(int code, char *msg) /* Getaddrinfo-style error */
+void gai_error(int code, char *msg) /* Getaddrinfo 스타일 오류 */
 {
     fprintf(stderr, "%s: %s\n", msg, gai_strerror(code));
     exit(0);
 }
 
-void app_error(char *msg) /* Application error */
+void app_error(char *msg) /* 애플리케이션 오류 */
 {
     fprintf(stderr, "%s\n", msg);
     exit(0);
 }
 /* $end errorfuns */
 
-void dns_error(char *msg) /* Obsolete gethostbyname error */
+void dns_error(char *msg) /* 폐기된 gethostbyname 오류 */
 {
     fprintf(stderr, "%s\n", msg);
     exit(0);
@@ -63,7 +63,7 @@ void dns_error(char *msg) /* Obsolete gethostbyname error */
 
 
 /*********************************************
- * Wrappers for Unix process control functions
+ * Unix 프로세스 제어 함수용 래퍼
  ********************************************/
 
 /* $begin forkwrapper */
@@ -145,7 +145,7 @@ pid_t Getpgrp(void) {
 }
 
 /************************************
- * Wrappers for Unix signal functions 
+ * Unix 시그널 함수용 래퍼
  ***********************************/
 
 /* $begin sigaction */
@@ -154,8 +154,8 @@ handler_t *Signal(int signum, handler_t *handler)
     struct sigaction action, old_action;
 
     action.sa_handler = handler;  
-    sigemptyset(&action.sa_mask); /* Block sigs of type being handled */
-    action.sa_flags = SA_RESTART; /* Restart syscalls if possible */
+    sigemptyset(&action.sa_mask); /* 현재 처리 중인 종류의 시그널을 블록 */
+    action.sa_flags = SA_RESTART; /* 가능하면 시스템 콜을 다시 시작 */
 
     if (sigaction(signum, &action, &old_action) < 0)
 	unix_error("Signal error");
@@ -208,21 +208,21 @@ int Sigismember(const sigset_t *set, int signum)
 
 int Sigsuspend(const sigset_t *set)
 {
-    int rc = sigsuspend(set); /* always returns -1 */
+    int rc = sigsuspend(set); /* 항상 -1을 반환한다 */
     if (errno != EINTR)
         unix_error("Sigsuspend error");
     return rc;
 }
 
 /*************************************************************
- * The Sio (Signal-safe I/O) package - simple reentrant output
- * functions that are safe for signal handlers.
+ * Sio(시그널 안전 I/O) 패키지 - 시그널 핸들러에서도 안전하게 쓸 수 있는
+ * 단순한 재진입 가능 출력 함수들
  *************************************************************/
 
-/* Private sio functions */
+/* 비공개 sio 함수 */
 
 /* $begin sioprivate */
-/* sio_reverse - Reverse a string (from K&R) */
+/* sio_reverse - 문자열을 뒤집는다(K&R에서 가져옴) */
 static void sio_reverse(char s[])
 {
     int c, i, j;
@@ -234,7 +234,7 @@ static void sio_reverse(char s[])
     }
 }
 
-/* sio_ltoa - Convert long to base b string (from K&R) */
+/* sio_ltoa - long 값을 b진수 문자열로 변환한다(K&R에서 가져옴) */
 static void sio_ltoa(long v, char s[], int b) 
 {
     int c, i = 0;
@@ -254,7 +254,7 @@ static void sio_ltoa(long v, char s[], int b)
     sio_reverse(s);
 }
 
-/* sio_strlen - Return length of string (from K&R) */
+/* sio_strlen - 문자열 길이를 반환한다(K&R에서 가져옴) */
 static size_t sio_strlen(char s[])
 {
     int i = 0;
@@ -265,23 +265,23 @@ static size_t sio_strlen(char s[])
 }
 /* $end sioprivate */
 
-/* Public Sio functions */
+/* 공개 sio 함수 */
 /* $begin siopublic */
 
-ssize_t sio_puts(char s[]) /* Put string */
+ssize_t sio_puts(char s[]) /* 문자열 출력 */
 {
     return write(STDOUT_FILENO, s, sio_strlen(s)); //line:csapp:siostrlen
 }
 
-ssize_t sio_putl(long v) /* Put long */
+ssize_t sio_putl(long v) /* long 값 출력 */
 {
     char s[128];
     
-    sio_ltoa(v, s, 10); /* Based on K&R itoa() */  //line:csapp:sioltoa
+    sio_ltoa(v, s, 10); /* K&R의 itoa()를 바탕으로 함 */  //line:csapp:sioltoa
     return sio_puts(s);
 }
 
-void sio_error(char s[]) /* Put error message and exit */
+void sio_error(char s[]) /* 오류 메시지를 출력하고 종료 */
 {
     sio_puts(s);
     _exit(1);                                      //line:csapp:sioexit
@@ -289,7 +289,7 @@ void sio_error(char s[]) /* Put error message and exit */
 /* $end siopublic */
 
 /*******************************
- * Wrappers for the SIO routines
+ * SIO 루틴용 래퍼
  ******************************/
 ssize_t Sio_putl(long v)
 {
@@ -315,7 +315,7 @@ void Sio_error(char s[])
 }
 
 /********************************
- * Wrappers for Unix I/O routines
+ * Unix I/O 루틴용 래퍼
  ********************************/
 
 int Open(const char *pathname, int flags, mode_t mode) 
@@ -394,7 +394,7 @@ void Fstat(int fd, struct stat *buf)
 }
 
 /*********************************
- * Wrappers for directory function
+ * 디렉터리 함수용 래퍼
  *********************************/
 
 DIR *Opendir(const char *name) 
@@ -427,7 +427,7 @@ int Closedir(DIR *dirp)
 }
 
 /***************************************
- * Wrappers for memory mapping functions
+ * 메모리 매핑 함수용 래퍼
  ***************************************/
 void *Mmap(void *addr, size_t len, int prot, int flags, int fd, off_t offset) 
 {
@@ -445,7 +445,7 @@ void Munmap(void *start, size_t length)
 }
 
 /***************************************************
- * Wrappers for dynamic storage allocation functions
+ * 동적 메모리 할당 함수용 래퍼
  ***************************************************/
 
 void *Malloc(size_t size) 
@@ -481,7 +481,7 @@ void Free(void *ptr)
 }
 
 /******************************************
- * Wrappers for the Standard I/O functions.
+ * 표준 I/O 함수용 래퍼
  ******************************************/
 void Fclose(FILE *fp) 
 {
@@ -542,7 +542,7 @@ void Fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
 
 
 /**************************** 
- * Sockets interface wrappers
+ * 소켓 인터페이스 래퍼
  ****************************/
 
 int Socket(int domain, int type, int protocol) 
@@ -596,7 +596,7 @@ void Connect(int sockfd, struct sockaddr *serv_addr, int addrlen)
 }
 
 /*******************************
- * Protocol-independent wrappers
+ * 프로토콜 독립 래퍼
  *******************************/
 /* $begin getaddrinfo */
 void Getaddrinfo(const char *node, const char *service, 
@@ -642,10 +642,10 @@ void Inet_pton(int af, const char *src, void *dst)
 }
 
 /*******************************************
- * DNS interface wrappers. 
+ * DNS 인터페이스 래퍼
  *
- * NOTE: These are obsolete because they are not thread safe. Use
- * getaddrinfo and getnameinfo instead
+ * 참고: 이 함수들은 스레드 안전하지 않으므로 폐기되었다.
+ * 대신 getaddrinfo와 getnameinfo를 사용하라
  ***********************************/
 
 /* $begin gethostbyname */
@@ -669,7 +669,7 @@ struct hostent *Gethostbyaddr(const char *addr, int len, int type)
 }
 
 /************************************************
- * Wrappers for Pthreads thread control functions
+ * Pthreads 스레드 제어 함수용 래퍼
  ************************************************/
 
 void Pthread_create(pthread_t *tidp, pthread_attr_t *attrp, 
@@ -717,7 +717,7 @@ void Pthread_once(pthread_once_t *once_control, void (*init_function)()) {
 }
 
 /*******************************
- * Wrappers for Posix semaphores
+ * Posix 세마포어용 래퍼
  *******************************/
 
 void Sem_init(sem_t *sem, int pshared, unsigned int value) 
@@ -739,11 +739,11 @@ void V(sem_t *sem)
 }
 
 /****************************************
- * The Rio package - Robust I/O functions
+ * Rio 패키지 - 견고한 I/O 함수
  ****************************************/
 
 /*
- * rio_readn - Robustly read n bytes (unbuffered)
+ * rio_readn - n바이트를 견고하게 읽는다(버퍼링 없음)
  */
 /* $begin rio_readn */
 ssize_t rio_readn(int fd, void *usrbuf, size_t n) 
@@ -754,22 +754,22 @@ ssize_t rio_readn(int fd, void *usrbuf, size_t n)
 
     while (nleft > 0) {
 	if ((nread = read(fd, bufp, nleft)) < 0) {
-	    if (errno == EINTR) /* Interrupted by sig handler return */
-		nread = 0;      /* and call read() again */
+	    if (errno == EINTR) /* 시그널 핸들러 때문에 인터럽트되어 반환됨 */
+		nread = 0;      /* 그리고 read()를 다시 호출 */
 	    else
-		return -1;      /* errno set by read() */ 
+		return -1;      /* errno는 read()가 설정 */
 	} 
 	else if (nread == 0)
 	    break;              /* EOF */
 	nleft -= nread;
 	bufp += nread;
     }
-    return (n - nleft);         /* Return >= 0 */
+    return (n - nleft);         /* 0 이상 반환 */
 }
 /* $end rio_readn */
 
 /*
- * rio_writen - Robustly write n bytes (unbuffered)
+ * rio_writen - n바이트를 견고하게 쓴다(버퍼링 없음)
  */
 /* $begin rio_writen */
 ssize_t rio_writen(int fd, void *usrbuf, size_t n) 
@@ -780,10 +780,10 @@ ssize_t rio_writen(int fd, void *usrbuf, size_t n)
 
     while (nleft > 0) {
 	if ((nwritten = write(fd, bufp, nleft)) <= 0) {
-	    if (errno == EINTR)  /* Interrupted by sig handler return */
-		nwritten = 0;    /* and call write() again */
+	    if (errno == EINTR)  /* 시그널 핸들러 때문에 인터럽트되어 반환됨 */
+		nwritten = 0;    /* 그리고 write()를 다시 호출 */
 	    else
-		return -1;       /* errno set by write() */
+		return -1;       /* errno는 write()가 설정 */
 	}
 	nleft -= nwritten;
 	bufp += nwritten;
@@ -794,32 +794,31 @@ ssize_t rio_writen(int fd, void *usrbuf, size_t n)
 
 
 /* 
- * rio_read - This is a wrapper for the Unix read() function that
- *    transfers min(n, rio_cnt) bytes from an internal buffer to a user
- *    buffer, where n is the number of bytes requested by the user and
- *    rio_cnt is the number of unread bytes in the internal buffer. On
- *    entry, rio_read() refills the internal buffer via a call to
- *    read() if the internal buffer is empty.
+ * rio_read - Unix read() 함수의 래퍼로, 내부 버퍼에서 사용자 버퍼로
+ *    min(n, rio_cnt) 바이트를 옮긴다. 여기서 n은 사용자가 요청한
+ *    바이트 수이고, rio_cnt는 내부 버퍼에 아직 읽히지 않은 바이트 수다.
+ *    rio_read()는 시작할 때 내부 버퍼가 비어 있으면 read()를 호출해
+ *    버퍼를 다시 채운다.
  */
 /* $begin rio_read */
 static ssize_t rio_read(rio_t *rp, char *usrbuf, size_t n)
 {
     int cnt;
 
-    while (rp->rio_cnt <= 0) {  /* Refill if buf is empty */
+    while (rp->rio_cnt <= 0) {  /* buf가 비어 있으면 다시 채운다 */
 	rp->rio_cnt = read(rp->rio_fd, rp->rio_buf, 
 			   sizeof(rp->rio_buf));
 	if (rp->rio_cnt < 0) {
-	    if (errno != EINTR) /* Interrupted by sig handler return */
+	    if (errno != EINTR) /* 시그널 핸들러 때문에 인터럽트되어 반환됨 */
 		return -1;
 	}
 	else if (rp->rio_cnt == 0)  /* EOF */
 	    return 0;
 	else 
-	    rp->rio_bufptr = rp->rio_buf; /* Reset buffer ptr */
+	    rp->rio_bufptr = rp->rio_buf; /* 버퍼 포인터 재설정 */
     }
 
-    /* Copy min(n, rp->rio_cnt) bytes from internal buf to user buf */
+    /* 내부 버퍼에서 사용자 버퍼로 min(n, rp->rio_cnt) 바이트 복사 */
     cnt = n;          
     if (rp->rio_cnt < n)   
 	cnt = rp->rio_cnt;
@@ -831,7 +830,7 @@ static ssize_t rio_read(rio_t *rp, char *usrbuf, size_t n)
 /* $end rio_read */
 
 /*
- * rio_readinitb - Associate a descriptor with a read buffer and reset buffer
+ * rio_readinitb - 디스크립터를 읽기 버퍼와 연결하고 버퍼를 초기화한다
  */
 /* $begin rio_readinitb */
 void rio_readinitb(rio_t *rp, int fd) 
@@ -843,7 +842,7 @@ void rio_readinitb(rio_t *rp, int fd)
 /* $end rio_readinitb */
 
 /*
- * rio_readnb - Robustly read n bytes (buffered)
+ * rio_readnb - n바이트를 견고하게 읽는다(버퍼링 사용)
  */
 /* $begin rio_readnb */
 ssize_t rio_readnb(rio_t *rp, void *usrbuf, size_t n) 
@@ -854,18 +853,18 @@ ssize_t rio_readnb(rio_t *rp, void *usrbuf, size_t n)
     
     while (nleft > 0) {
 	if ((nread = rio_read(rp, bufp, nleft)) < 0) 
-            return -1;          /* errno set by read() */ 
+            return -1;          /* errno는 read()가 설정 */
 	else if (nread == 0)
 	    break;              /* EOF */
 	nleft -= nread;
 	bufp += nread;
     }
-    return (n - nleft);         /* return >= 0 */
+    return (n - nleft);         /* 0 이상 반환 */
 }
 /* $end rio_readnb */
 
 /* 
- * rio_readlineb - Robustly read a text line (buffered)
+ * rio_readlineb - 텍스트 한 줄을 견고하게 읽는다(버퍼링 사용)
  */
 /* $begin rio_readlineb */
 ssize_t rio_readlineb(rio_t *rp, void *usrbuf, size_t maxlen) 
@@ -882,11 +881,11 @@ ssize_t rio_readlineb(rio_t *rp, void *usrbuf, size_t maxlen)
             }
 	} else if (rc == 0) {
 	    if (n == 1)
-		return 0; /* EOF, no data read */
+		return 0; /* EOF, 읽은 데이터 없음 */
 	    else
-		break;    /* EOF, some data was read */
+		break;    /* EOF, 일부 데이터는 읽음 */
 	} else
-	    return -1;	  /* Error */
+	    return -1;	  /* 오류 */
     }
     *bufp = 0;
     return n-1;
@@ -894,7 +893,7 @@ ssize_t rio_readlineb(rio_t *rp, void *usrbuf, size_t maxlen)
 /* $end rio_readlineb */
 
 /**********************************
- * Wrappers for robust I/O routines
+ * 견고한 I/O 루틴용 래퍼
  **********************************/
 ssize_t Rio_readn(int fd, void *ptr, size_t nbytes) 
 {
@@ -935,63 +934,63 @@ ssize_t Rio_readlineb(rio_t *rp, void *usrbuf, size_t maxlen)
 } 
 
 /******************************** 
- * Client/server helper functions
+ * 클라이언트/서버 보조 함수
  ********************************/
 /*
- * open_clientfd - Open connection to server at <hostname, port> and
- *     return a socket descriptor ready for reading and writing. This
- *     function is reentrant and protocol-independent.
+ * open_clientfd - <hostname, port>의 서버와 연결을 열고 읽기/쓰기에
+ *     사용할 수 있는 소켓 디스크립터를 반환한다. 이 함수는 재진입
+ *     가능하며 프로토콜에 독립적이다.
  *
- *     On error, returns: 
- *       -2 for getaddrinfo error
- *       -1 with errno set for other errors.
+ *     오류 시 반환값:
+ *       -2: getaddrinfo 오류
+ *       -1: 그 밖의 오류이며 errno가 설정됨
  */
 /* $begin open_clientfd */
 int open_clientfd(char *hostname, char *port) {
     int clientfd, rc;
     struct addrinfo hints, *listp, *p;
 
-    /* Get a list of potential server addresses */
+    /* 가능한 서버 주소 목록을 가져온다 */
     memset(&hints, 0, sizeof(struct addrinfo));
-    hints.ai_socktype = SOCK_STREAM;  /* Open a connection */
-    hints.ai_flags = AI_NUMERICSERV;  /* ... using a numeric port arg. */
-    hints.ai_flags |= AI_ADDRCONFIG;  /* Recommended for connections */
+    hints.ai_socktype = SOCK_STREAM;  /* 연결을 연다 */
+    hints.ai_flags = AI_NUMERICSERV;  /* 숫자 형태의 포트 인자를 사용 */
+    hints.ai_flags |= AI_ADDRCONFIG;  /* 연결 시 권장 설정 */
     if ((rc = getaddrinfo(hostname, port, &hints, &listp)) != 0) {
         fprintf(stderr, "getaddrinfo failed (%s:%s): %s\n", hostname, port, gai_strerror(rc));
         return -2;
     }
   
-    /* Walk the list for one that we can successfully connect to */
+    /* 성공적으로 연결할 수 있는 주소를 찾을 때까지 목록을 순회한다 */
     for (p = listp; p; p = p->ai_next) {
-        /* Create a socket descriptor */
+        /* 소켓 디스크립터 생성 */
         if ((clientfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) < 0) 
-            continue; /* Socket failed, try the next */
+            continue; /* 소켓 생성 실패, 다음 주소 시도 */
 
-        /* Connect to the server */
+        /* 서버에 연결 */
         if (connect(clientfd, p->ai_addr, p->ai_addrlen) != -1) 
-            break; /* Success */
-        if (close(clientfd) < 0) { /* Connect failed, try another */  //line:netp:openclientfd:closefd
+            break; /* 성공 */
+        if (close(clientfd) < 0) { /* 연결 실패, 다른 주소 시도 */  //line:netp:openclientfd:closefd
             fprintf(stderr, "open_clientfd: close failed: %s\n", strerror(errno));
             return -1;
         } 
     } 
 
-    /* Clean up */
+    /* 정리 */
     freeaddrinfo(listp);
-    if (!p) /* All connects failed */
+    if (!p) /* 모든 연결 시도가 실패 */
         return -1;
-    else    /* The last connect succeeded */
+    else    /* 마지막 연결 시도는 성공 */
         return clientfd;
 }
 /* $end open_clientfd */
 
 /*  
- * open_listenfd - Open and return a listening socket on port. This
- *     function is reentrant and protocol-independent.
+ * open_listenfd - port에서 대기 소켓을 열어 반환한다.
+ *     이 함수는 재진입 가능하며 프로토콜에 독립적이다.
  *
- *     On error, returns: 
- *       -2 for getaddrinfo error
- *       -1 with errno set for other errors.
+ *     오류 시 반환값:
+ *       -2: getaddrinfo 오류
+ *       -1: 그 밖의 오류이며 errno가 설정됨
  */
 /* $begin open_listenfd */
 int open_listenfd(char *port) 
@@ -999,42 +998,42 @@ int open_listenfd(char *port)
     struct addrinfo hints, *listp, *p;
     int listenfd, rc, optval=1;
 
-    /* Get a list of potential server addresses */
+    /* 가능한 서버 주소 목록을 가져온다 */
     memset(&hints, 0, sizeof(struct addrinfo));
-    hints.ai_socktype = SOCK_STREAM;             /* Accept connections */
-    hints.ai_flags = AI_PASSIVE | AI_ADDRCONFIG; /* ... on any IP address */
-    hints.ai_flags |= AI_NUMERICSERV;            /* ... using port number */
+    hints.ai_socktype = SOCK_STREAM;             /* 연결 요청을 받는다 */
+    hints.ai_flags = AI_PASSIVE | AI_ADDRCONFIG; /* 임의의 IP 주소에서 대기 */
+    hints.ai_flags |= AI_NUMERICSERV;            /* 포트 번호를 사용 */
     if ((rc = getaddrinfo(NULL, port, &hints, &listp)) != 0) {
         fprintf(stderr, "getaddrinfo failed (port %s): %s\n", port, gai_strerror(rc));
         return -2;
     }
 
-    /* Walk the list for one that we can bind to */
+    /* 바인드할 수 있는 주소를 찾을 때까지 목록을 순회한다 */
     for (p = listp; p; p = p->ai_next) {
-        /* Create a socket descriptor */
+        /* 소켓 디스크립터 생성 */
         if ((listenfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) < 0) 
-            continue;  /* Socket failed, try the next */
+            continue;  /* 소켓 생성 실패, 다음 주소 시도 */
 
-        /* Eliminates "Address already in use" error from bind */
+        /* bind 시 "Address already in use" 오류를 줄인다 */
         setsockopt(listenfd, SOL_SOCKET, SO_REUSEADDR,    //line:netp:csapp:setsockopt
                    (const void *)&optval , sizeof(int));
 
-        /* Bind the descriptor to the address */
+        /* 디스크립터를 주소에 바인드 */
         if (bind(listenfd, p->ai_addr, p->ai_addrlen) == 0)
-            break; /* Success */
-        if (close(listenfd) < 0) { /* Bind failed, try the next */
+            break; /* 성공 */
+        if (close(listenfd) < 0) { /* 바인드 실패, 다음 주소 시도 */
             fprintf(stderr, "open_listenfd close failed: %s\n", strerror(errno));
             return -1;
         }
     }
 
 
-    /* Clean up */
+    /* 정리 */
     freeaddrinfo(listp);
-    if (!p) /* No address worked */
+    if (!p) /* 동작하는 주소가 없음 */
         return -1;
 
-    /* Make it a listening socket ready to accept connection requests */
+    /* 연결 요청을 받을 수 있는 리슨 소켓으로 만든다 */
     if (listen(listenfd, LISTENQ) < 0) {
         close(listenfd);
 	return -1;
@@ -1044,7 +1043,7 @@ int open_listenfd(char *port)
 /* $end open_listenfd */
 
 /****************************************************
- * Wrappers for reentrant protocol-independent helpers
+ * 재진입 가능하고 프로토콜에 독립적인 보조 함수용 래퍼
  ****************************************************/
 int Open_clientfd(char *hostname, char *port) 
 {
@@ -1065,7 +1064,4 @@ int Open_listenfd(char *port)
 }
 
 /* $end csapp.c */
-
-
-
 
